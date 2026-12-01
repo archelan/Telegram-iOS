@@ -13,6 +13,7 @@ import PeerAvatarGalleryUI
 import GalleryUI
 import MediaResources
 import WebsiteType
+import XPostPreview
 import StoryContainerScreen
 
 public enum ChatMessageGalleryControllerData {
@@ -172,11 +173,19 @@ public func chatMessageGalleryControllerData(
         } else if let webpage = media as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content {
             if let file = content.file {
                 galleryMedia = file
+            } else if let embedUrl = content.embedUrl, XPostUrlParser.classifyVideoUrl(embedUrl).isDirectStream {
+                galleryMedia = content.image ?? webpage
+            } else if let xRef = XPostUrlParser.parse(content.url),
+                      let cachedPost = XPostSyndicationClient.shared.cachedPost(for: xRef.tweetId),
+                      XVideoVariantSelector.selectPrimaryVideo(from: cachedPost, mediaIndex: xRef.mediaIndex, includeQuoted: true) != nil {
+                galleryMedia = content.image ?? webpage
             } else if let image = content.image {
                 if case .link = mode, !["video"].contains(content.type) {
                 } else if ["photo", "document", "video", "gif", "telegram_album"].contains(content.type) {
                     galleryMedia = image
                 }
+            } else if let embedUrl = content.embedUrl, !embedUrl.isEmpty {
+                galleryMedia = webpage
             }
             
             if let instantPage = content.instantPage {
